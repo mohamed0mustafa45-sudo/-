@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>متجري - طلب منتج</title>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        * { box-sizing: border-box; font-family: 'Tajawal', sans-serif; margin: 0; padding: 0; }
+        body { background-color: #f8f9fa; padding-bottom: 50px; }
+        header { background-color: #AEEAF8; padding: 15px; position: sticky; top: 0; z-index: 100; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        
+        /* تنسيق جملة الموقع المنصورة */
+        .location-tag {
+            text-align: center;
+            font-weight: bold;
+            color: #333;
+            font-size: 14px;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+        }
+
+        .search-box { background: #fff; border-radius: 25px; display: flex; align-items: center; padding: 5px 15px; border: 1px solid #ddd; }
+        .search-box input { border: none; outline: none; flex: 1; padding: 8px; font-size: 15px; }
+        .container { padding: 15px; }
+        .card { background: #fff; border-radius: 15px; padding: 12px; margin-bottom: 20px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); }
+        .card-body { display: flex; height: 140px; gap: 12px; }
+        .card-img { width: 110px; height: 100%; border-radius: 12px; object-fit: cover; border: 1px solid #eee; }
+        .card-info { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+        .title { font-weight: bold; font-size: 16px; color: #333; }
+        .desc-scroll { font-size: 12px; color: #666; flex: 1; overflow-y: auto; padding-right: 5px; margin: 5px 0; border-top: 1px solid #f1f1f1; padding-top: 5px; }
+        .price { font-weight: 700; color: #000; font-size: 15px; }
+        .buy-btn { background: #FDD835; border: none; padding: 12px; border-radius: 25px; font-weight: bold; margin-top: 10px; cursor: pointer; width: 100%; }
+        #order-page { display: none; padding: 15px; }
+        .input-field { width: 100%; padding: 14px; margin-bottom: 15px; border: 1px solid #ddd; border-radius: 12px; font-size: 15px; outline: none; }
+    </style>
+</head>
+<body>
+
+<div id="home-page">
+    <header>
+        <div class="location-tag">
+            <i class="fas fa-map-marker-alt" style="color: #d32f2f;"></i>
+            الموقع المنصورة
+        </div>
+        
+        <div class="search-box">
+            <input type="text" id="searchInput" placeholder="ابحث عن منتج..." onkeyup="filterProducts()">
+            <i class="fas fa-search" style="color:#aaa"></i>
+        </div>
+    </header>
+    <div class="container" id="products-list"></div>
+</div>
+
+<div id="order-page">
+    <div id="selected-item-ui"></div>
+    <div style="background: #fff; padding: 20px; border-radius: 15px; box-shadow: 0 4px 10px rgba(0,0,0,0.1);">
+        <input type="text" id="userName" class="input-field" placeholder="الإسم ثلاثي">
+        <input type="tel" id="userPhone" class="input-field" placeholder="رقم الهاتف">
+        <input type="text" id="userQty" class="input-field" placeholder="الكمية المطلوبة (مثلاً: 5 قطع)">
+        <input type="text" id="userLocation" class="input-field" placeholder="العنوان بالتفصيل">
+        <button class="buy-btn" onclick="sendToWhatsApp()">إرسال الطلب للواتساب</button>
+        <button onclick="goHome()" style="width:100%; background:none; border:none; margin-top:10px; color:#888;">رجوع</button>
+    </div>
+</div>
+
+<script>
+    const DB_URL = "https://mystore-2deeb-default-rtdb.firebaseio.com/products.json";
+    let allProducts = [];
+    let selectedProduct = null;
+
+    async function loadData() {
+        try {
+            const res = await fetch(DB_URL);
+            const data = await res.json();
+            const list = document.getElementById('products-list');
+            list.innerHTML = "";
+            allProducts = [];
+            if(data) {
+                Object.keys(data).forEach(id => {
+                    const p = {id, ...data[id]};
+                    allProducts.push(p);
+                    list.innerHTML += createCardHTML(p, true);
+                });
+            }
+        } catch (e) {
+            console.error("خطأ في تحميل البيانات", e);
+        }
+    }
+
+    function createCardHTML(p, showBtn) {
+        return `<div class="card">
+            <div class="card-body">
+                <img src="${p.image}" class="card-img" onerror="this.src='https://via.placeholder.com/150'">
+                <div class="card-info">
+                    <div class="title">${p.name}</div>
+                    <div class="desc-scroll">${p.description}</div>
+                    <div class="price">${p.price} جنيه</div>
+                </div>
+            </div>
+            ${showBtn ? `<button class="buy-btn" onclick='showOrder(${JSON.stringify(p)})'>شــــــــراء</button>` : ''}
+        </div>`;
+    }
+
+    function showOrder(p) {
+        selectedProduct = p;
+        document.getElementById('home-page').style.display = 'none';
+        document.getElementById('order-page').style.display = 'block';
+        document.getElementById('selected-item-ui').innerHTML = createCardHTML(p, false);
+        window.scrollTo(0,0);
+    }
+
+    function goHome() {
+        document.getElementById('order-page').style.display = 'none';
+        document.getElementById('home-page').style.display = 'block';
+    }
+
+    function sendToWhatsApp() {
+        const name = document.getElementById('userName').value;
+        const phone = document.getElementById('userPhone').value;
+        const qty = document.getElementById('userQty').value;
+        const loc = document.getElementById('userLocation').value;
+        if(!name || !phone || !loc || !qty) return alert("من فضلك أكمل جميع البيانات والكمية");
+        
+        const msg = `طلب جديد:\n- الإسم: ${name}\n- الهاتف: ${phone}\n- المنتج: ${selectedProduct.name}\n- الكمية: ${qty}\n- العنوان: ${loc}`;
+        window.open(`https://wa.me/201001491707?text=${encodeURIComponent(msg)}`, '_blank');
+        
+        document.querySelectorAll('.input-field').forEach(i => i.value = "");
+        goHome();
+    }
+
+    function filterProducts() {
+        const query = document.getElementById('searchInput').value.toLowerCase();
+        const list = document.getElementById('products-list');
+        list.innerHTML = "";
+        allProducts.forEach(p => {
+            if(p.name.toLowerCase().includes(query)) list.innerHTML += createCardHTML(p, true);
+        });
+    }
+    loadData();
+</script>
+</body>
+</html>
